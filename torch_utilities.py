@@ -1,5 +1,6 @@
 import torch
 
+
 def _show_torch_cuda_info():
     """
     Function to show information about the availability of Torch CUDA.

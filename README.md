@@ -1,11 +1,13 @@
-# TopBrain 2025 Algorithm Submission Template 🔝🧠
+# TopBrain 2026 Algorithm Submission Template 🔝🧠
 
-This repo is the **algorithm submission template** for the [**TopBrain 2025 challenge**](https://topbrain2025.grand-challenge.org) on grand-challnge (GC).
+This repo is the **algorithm submission template** for [**TopBrain 2026 challenge**](https://topbrain2026.grand-challenge.org) on grand-challnge (GC).
 With a few lines of code, you can modify this repo to generate the Docker container and take part in the TopBrain challenge!
 
 ## Important Notes
 
-* **If you want more flexibility (i.e. customize this repo beyond `your_algorithm.py` file or not using this template repo at all)**, then simply ensure that your docker container can:
+* **Compatible with the TopAneu template:** This submission template uses the same input interface as the TopaNeu submission template, allowing participants to **migrate their existing `inference.py` directly with no changes** to the inference logic.
+
+* **If you want more flexibility (i.e. customize this repo beyond `inference.py` file or not using this template repo at all)**, then simply ensure that your docker container can:
   1. read from the input interface that supplies **one `.mha` image**:
 
         > Head MR Angiography (Image) at **`/input/images/head-mr-angio/<uuid>.mha`**
@@ -14,16 +16,13 @@ With a few lines of code, you can modify this repo to generate the Docker contai
 
   2. write to the output interface **one `.mha` segmentation mask**:
 
-        > Head MR Angiography Segmentation to **`/output/images/head-mr-angio-segmentation/<uuid>.mha`**
-        >
-        > Head CT Angiography Segmentation to **`/output/images/head-ct-angio-segmentation/<uuid>.mha`**
-
+        > Vessel Segmentation to **`/output/images/extended-head-angio-segmentation/<uuid>.mha`**
 
 * **If you are new to the GC submission system**, we recommend that you clone this repo locally and use it as a template, **which only requires a few simple steps to build a submission container!**
 The steps are easily done, and you just follow the `TODO` in one file!
 
     1. Clone this repo locally
-    2. Add your algorithm by editing the **`./your_algorithm.py`** file
+    2. Add your algorithm by editing the **`./inference.py`** file
     3. Submit your algorithm by
         - `bash ./save.sh` to create a `tar.gz` of your docker container and upload to GC
         - see GC documentation "Option 2 (Uploading the container image)": [how to deploy your container](https://grand-challenge.org/documentation/test-and-deploy-your-container/)
@@ -32,11 +31,9 @@ The steps are easily done, and you just follow the `TODO` in one file!
   For more information on **using this repo as a template, please refer to [Use This Repo as a Template](#use-this-repo-as-a-template)** below.
 
 
-* **Submission portal links**. We have four submission portals: Two submission portals for the validation phase, and two for the final-test phase, one for each track:
-    * Submit to [Validation CTA](https://topbrain2025.grand-challenge.org/evaluation/validation-cta-seg/submissions/create/)
-    * Submit to [Validation MRA](https://topbrain2025.grand-challenge.org/evaluation/validation-mra-seg/submissions/create/)
-    * Submit to [Final Test CTA](https://topbrain2025.grand-challenge.org/evaluation/finaltest-cta-seg/submissions/create/)
-    * Submit to [Final Test MRA](https://topbrain2025.grand-challenge.org/evaluation/finaltest-mra-seg/submissions/create/)
+* **Submission portal links**. We have two submission portals for TA36 track: one submission portal for the validation phase, and one for the final-test phase:
+    * Submit to [Validation TA36 Track](https://topbrain2026.grand-challenge.org/evaluation/validation-ta36-seg/submissions/create/)
+    * Submit to [Final Test TA36 Track](https://topbrain2026.grand-challenge.org/evaluation/finaltest-ta36-seg/submissions/create/)
 
     Please use the validation submission portals to make sure your docker containers work as intended.
     You can submit to validation phases with a daily limit until they close.
@@ -46,83 +43,54 @@ The steps are easily done, and you just follow the `TODO` in one file!
 
 ## Use This Repo as a Template
 
-### Edit `./your_algorithm.py`
+### Edit `./inference.py`
 
-You can adapt the `your_algorithm.py` file. We have marked the most relevant parts you need to change with **`TODO`**.
+You can adapt the `inference.py` file. We have marked the most relevant parts you need to change with **`TODO`**.
 
-For each test case, the output of your algorithm must be a prediction array either for the CT or the MR image (depending on the track).
+For each test case, the output of your algorithm must be a SimpleITK Image file with the same shape, orientation, and spacing as the input image.
 
-Simply do the following 3 `TODO`s in the `your_algorithm.py` file:
+Simply do the following 2 `TODO`s in the `inference.py` file:
 
 ```python
 #######################################################################################
 # TODO-1:
-# Choose your TRACK. Track is either 'MR' or 'CT'.
-TRACK = "MR"  # or 'CT'
-# END OF TODO-1
-#######################################################################################
-
-
-#######################################################################################
-# TODO-2:
 # if you use pytorch, we have a util to show torch and cuda status
 do_you_use_pytorch_cuda = False  # True or False
+# END OF TODO-1
+#######################################################################################
+```
+
+Then, in the `infer_ct()` and `infer_mr()` functions, implement your inference algorithm there, and whatever you do,
+**just return us a `SimpleITK.Image` file** of the same geometry as the input image. We will handle the rest of the file conversion and output saving etc from there onwards.
+
+```python
+#######################################################################################
+# TODO-2:
+def infer_ct(img: sitk.Image) -> sitk.Image:
+    """Runs inference on CTA images"""
+...
+    # Copies the Origin, Spacing, and Direction from the source image
+    res.CopyInformation(img)
+
+    return res
+
+def infer_mr(img: sitk.Image) -> sitk.Image:
+    """Runs inference on MRA images"""
+...
+    # Copies the Origin, Spacing, and Direction from the source image
+    res.CopyInformation(img)
+
+    return res
+
 # END OF TODO-2
 #######################################################################################
 ```
 
-Finally, in the `your_segmentation_algorithm()` function, implement your inference algorithm there, and whatever you do,
-**just return us an `numpy array`** of the same shape as the input image. We will handle the rest of the file conversion and output saving etc from there onwards.
-
-```python
-def your_segmentation_algorithm(*, input_array: np.array) -> np.array:
-    """
-    This is an example of a prediction algorithm.
-    It is a dummy algorithm that returns an array of the correct shape filled with ones.
-    args:
-        input_array: np.array (x,y,z) from the input image
-    returns:
-        np.array - prediction in the same shape as the input_array
-    """
-
-    #######################################################################################
-    # TODO-3: place your own prediction algorithm here.
-    # You are free to remove everything! Just return to us an npy in (x,y,z).
-    # Depending on the value of TRACK, the input_array will either be the MR or the CT image for you to segment.
-
-    # NOTE: the prediction array must have the same shape as the input image!
-
-    # NOTE: If you extract the array from SimpleITK, note that
-    #              SimpleITK npy array axis order is (z,y,x).
-    #              We have already transposed SimpleITK.GetArrayFromImage to (x,y,z) for you!
-
-    # NOTE: You can also put files in the `resources` folder (e.g. model weights),
-    # Remember to copy them in the Dockerfile!
-    # COPY --chown=user:user resources /opt/app/resources
-
-    # load and initialize your model here
-    # model = ...
-    # device = ...
-
-    # You can also place and load additional files in the resources folder
-    # with open(resources / "some_resource.txt", "r") as f:
-    #     print(f.read())
-
-    # for example, we can return all 1s as prediction
-    pred_array = np.ones(input_array.shape)
-    # replace the above line with your actual algorithm
-
-    # END OF TODO-3
-    #######################################################################################
-
-    return pred_array
-```
-
 #### Running inference locally
 
-You can run inference locally by executing the script `inference.py`. The `inference.py` also serves as the entrypoint for the Docker container.
+You can run inference locally by executing the script `main.py`. The `main.py` also serves as the entrypoint for the Docker container.
 
-**NOTE: You don't need to change anything in the `inference.py` script.**
+**NOTE: You don't need to change anything in the `main.py` script.**
 
 ### Testing and building Docker container
 
@@ -131,11 +99,15 @@ Update your `requirements.txt` for your required python libraries.
 Make the necessary changes to the `Dockerfile`:
 
 * Choose a suitable base image if necessary to build your container (e.g., Tensorflow or Pytorch or even Ubuntu, or a different version of Python base image)
+* Note on image selection:
+  - **`cuda12.6` is required for the T4 GPU instances used on Grand Challenge!** The 'runtime' image is sufficient for inference; 'devel' is only needed if you compile custom CUDA kernels
 * Make sure that all required source files (such as model weights and python scripts) are copied to the Docker container with `COPY` in your `Dockerfile`
 
 ```docker
 COPY --chown=user:user <somefile> /opt/app/
 ```
+
+Alternatively, you can upload your method's model separately from the container image as a tarball (.tar.gz) on Grand Challenge (Your algorithm > Models). (See `inference.py` comments for details.) If provided, the tarball will be extracted to `/opt/ml/model/` at runtime.
 
 #### **Test your container!**
 
@@ -147,18 +119,20 @@ COPY --chown=user:user <somefile> /opt/app/
 # TODO: Provide the expected output segmentation mask of your algorithm in ./test/expected_output/
 # TODO: In the python code snippet below change the following if necessary:
 
-TRACK="MR"  # or "CT"
-EXPECTED_SEG_MASK="expected_output_dummy_mra.mha"
+if [[ "$interface_dir" == "interf0" ]]; then
+    EXPECTED_SEG_MASK="expected_output_dummy_mra.mha"
+elif [[ "$interface_dir" == "interf1" ]]; then
+    EXPECTED_SEG_MASK="expected_output_dummy_cta.mha"
 ################
 
 bash test_run.sh
 ```
 
-**Change the input test images in `test/input/images/head-ct-angio/` or `test/input/images/head-mr-angio/`, and the expected output in `test/expected_output` to validate your algorithm works in the form of a Docker container**.
+**Change the input test images in `test/input/`, and the expected output in `test/expected_output/` to validate your algorithm works in the form of a Docker container**.
 
 **Note:** the GC environment will process the test images sequentially one image at a time. So, there should only be a CT image or a MR image in the corresponding input folders.
 
-Currently, you find `test/input/images/head-ct-angio/example_input_dummy_cta.mha` and `test/input/images/head-mr-angio/example_input_dummy_mra.mha` in the input folder.
+Currently, you find `test/input/interf0/images/head-mr-angio/example_input_dummy_mra.mha` and `test/input/interf1/images/head-ct-angio/example_input_dummy_cta.mha` in the input folder.
 
 Please note that GC environment has a limit on
 * Container size must be under 10GB ⚠️
@@ -169,23 +143,9 @@ Please note that GC environment has a limit on
 <img src="https://public.grand-challenge-user-content.org/i/2025/09/08/586c414f-f0ac-43f6-ad19-5a2c2c4ad56b.png" alt="step2" width="500" />
 <img src="https://public.grand-challenge-user-content.org/i/2025/09/08/fd94c4b3-5114-42da-ab4f-562dd189747d.png" alt="step3" width="500" />
 
-### Export and Deploy
+### Export and Submit
 
-If you choose to upload your container to GC directly (instead of linking a private Github repo, see above TLDR), then run `save.sh` to package your docker container image. This will create a `.tar.gz` file ready for upload to one of our GC submission portals.
-
-**NOTE: it is a good idea to rename the default generated file with a more informative name, since we have 2 tracks:**
-
-```bash
-################
-# in save.sh
-# TODO: change the track for a better name of your Docker image tag
-TRACK="MR"  # or "CT"
-################
-
-bash save.sh
-
-# update the zip name (optional)
-```
+Run `bash ./save.sh` to package your docker container image. This will create a `.tar.gz` file ready for upload to one of our GC submission portals.
 
 ### Make a Challenge Submission
 

@@ -1,161 +1,121 @@
 """
-Script for running inference for the TopBrain multiclass segmentation.
-Inference.py serves as the entrypoint for the docker container.
-
-NOTE: You don't need to change anything in this script!
-All your code should be in your_algorithm.py.
-
-If you use this template you can simply replace the `your_segmentation_algorithm` function
-in your_algorithm.py with your own algorithm.
-
-The relevant paths are as follows:
-    input_path: contains the input images inside the folder
-    /images/head-mr-angio or /images/head-ct-angio (depending on your TRACK)
-        Docker: /input
-        Local: ./test/input
-    output_path: output predictions are stored inside the folder
-    /images/head-mr-angio-segmentation or /images/head-ct-angio-segmentation (depending on your TRACK)
-        Docker: /output
-        Local: ./test/output
-    resource_path: any additional resources needed for the algorithm during
-    inference can be stored here (optional)
-        Docker: ./resources
-        Local: ./resources
-
-Before submitting to grand-challenge.org, you must ensure that your algorithm
-runs in the docker container. To do this, run
-  ./test_run.sh
-This will start the inference and reads from ./test/input and outputs to ./test/output
-
-To save the container and prep it for upload to Grand-Challenge.org you can call:
-  ./save.sh
+This is an example for an inference function for your models
 """
-
-from glob import glob
-from pathlib import Path
 
 import numpy as np
 import SimpleITK as sitk
-from your_algorithm import TRACK, do_you_use_pytorch_cuda, your_segmentation_algorithm
 
-track = TRACK.lower()
-assert track in ("mr", "ct"), f"Unknown track: {TRACK}! Must be 'MR' or 'CT'."
-
-print(f"user algo track = {track}")
-print(f"user algo use torch cuda = {do_you_use_pytorch_cuda}")
-
-
-def run():
-    # Setting correct paths for input, output and resources
-    # depending on whether the algorithm is run in a docker container or locally
-    if _is_docker():
-        input_path = Path("/input")
-        output_path = Path("/output")
-    else:
-        input_path = Path("./test/input")
-        output_path = Path("./test/output")
-
-    # Read the input
-    # Depending on the value of TRACK it loads the MR or CT angiography
-    # Gives a npy array with shape (x,y,z)
-    input_head_angiography = load_image_file_as_array(
-        location=input_path / f"images/head-{track}-angio",
-    )
-
-    # Check whether torch CUDA is available
-
-    # NOTE: This relies on torch being installed in the environment
-    if do_you_use_pytorch_cuda:
-        from torch_utilities import _show_torch_cuda_info
-
-        _show_torch_cuda_info()
-
-    # Run your prediction algorithm
-    print("Running prediction algorithm...")
-    pred_array = your_segmentation_algorithm(input_array=input_head_angiography)
-
-    # Save your output
-    print("Saving output...")
-    write_array_as_image_file(
-        array=pred_array, input_folder=input_path, output_folder=output_path
-    )
-    print("Done!")
-    return 0
+#######################################################################################
+# TODO-1:
+# if you use pytorch, we have a util to show torch and cuda status
+do_you_use_pytorch_cuda = False  # True or False
+# END OF TODO-1
+#######################################################################################
 
 
-def load_image_file(*, input_path):
-    # Use SimpleITK to read a file
-    input_file = (glob(str(input_path / "*.mha")) + glob(str(input_path / "*.nii.gz")))[
-        0
-    ]  # There is just one file in the input folder!
-    return sitk.ReadImage(input_file)
+#######################################################################################
+# TODO-2:
+# place your own prediction algorithm here.
+# You are free to change everything! Just return to us a SimpleITK Image for the mask.
+# NOTE: If you extract the array from SimpleITK, note that
+#              SimpleITK npy array axis order is (z,y,x).
+# NOTE: You can also put files in the `resources` folder (e.g. model weights),
+# Remember to copy them in the Dockerfile!
+# COPY --chown=user:user resources /opt/app/resources
+# Or you can upload data to grandchallenge alongside your container, see below.
 
 
-def load_image_file_as_array(*, location):
-    img = load_image_file(input_path=location)
+def infer_ct(img: sitk.Image) -> sitk.Image:
+    """Runs inference on CTA images
 
-    # Convert it to a Numpy array
+    Args:
+        img (sitk.Image): The image to predict on.
 
+    Returns:
+        sitk.Image: The generated mask.
+    """
+    # You can store everything your algorithm needs inside this container using Dockerfile:
+    # # COPY --chown=user:user resources /opt/app/resources
+    # Or you can upload data to grandchallenge alongside your container, for example model weights.
+    # Your model weights will be extracted to the `model_dir` at runtime on Grand Challenge
+    # Note: when testing locally, the local `./model` directory is mounted here.
+    # Eventually, you should upload it as a tarball to Grand Challenge!
+    # Go to Algorithm and upload it under Models.
+    # Here's how you can access it in the container on GC
+    # model_dir = Path("/opt/ml/model")
+    # with open(
+    #     model_dir / "a_tarball_subdirectory" / "some_tarball_resource.txt", "r"
+    # ) as f:
+    #     print(f.read())
+
+    # Convert SimpleITK Image to a Numpy array
     # NOTE: SimpleITK npy axis ordering is (z,y,x)!
     img_array = sitk.GetArrayFromImage(img)
 
     # reorder from (z,y,x) to (x,y,z)
     img_array = img_array.transpose((2, 1, 0))
 
-    return img_array
-
-
-def write_array_as_image_file(*, array, input_folder, output_folder):
-    # Checking for correct shape of prediction array.
-
-    # NOTE: Your output prediction must have the same shape
-    # as the input image of the chosen track!
-    input_img = load_image_file(input_path=input_folder / f"images/head-{track}-angio")
-    required_output_shape = input_img.GetSize()
-    print(f"Check {array.shape} == {required_output_shape}...")
-    assert (
-        array.shape == required_output_shape
-    ), "Prediction output must have the same shape as the input image!"
-
-    # Create the output folder
-    output_location = output_folder / f"images/head-{track}-angio-segmentation"
-    output_location.mkdir(parents=True, exist_ok=True)
-
-    suffix = ".mha"
+    # For now, let us make bogus predictions
+    res_arr = np.ones_like(img_array, dtype=np.uint8)
 
     # Reorder array from (x,y,z) to (z,y,x) before using sitk.GetImageFromArray
-    array = array.transpose((2, 1, 0)).astype(np.uint8)
+    res_arr = res_arr.transpose((2, 1, 0)).astype(np.uint8)
 
     # Converting prediction array back to SimpleITK
+    res = sitk.GetImageFromArray(res_arr.astype(np.uint8))
+
     # copying the metadata from the original image
-    seg_mask = sitk.GetImageFromArray(array.astype(np.uint8))
-
     # Copies the Origin, Spacing, and Direction from the source image
-    seg_mask.CopyInformation(input_img)
+    res.CopyInformation(img)
 
-    sitk.WriteImage(
-        seg_mask,
-        output_location / f"output{suffix}",
-        useCompression=True,
-    )
+    return res
 
 
-def _is_docker():
+def infer_mr(img: sitk.Image) -> sitk.Image:
+    """Runs inference on MRA images
+
+    Args:
+        img (sitk.Image): The image to predict on.
+
+    Returns:
+        sitk.Image: The generated mask.
     """
-    check if process.py is run in a docker env
-        bash test.sh vs python3 process.py
+    # You can store everything your algorithm needs inside this container using Dockerfile:
+    # # COPY --chown=user:user resources /opt/app/resources
+    # Or you can upload data to grandchallenge alongside your container, for example model weights.
+    # Your model weights will be extracted to the `model_dir` at runtime on Grand Challenge
+    # Note: when testing locally, the local `./model` directory is mounted here.
+    # Eventually, you should upload it as a tarball to Grand Challenge!
+    # Go to Algorithm and upload it under Models.
+    # Here's how you can access it in the container on GC
+    # model_dir = Path("/opt/ml/model")
+    # with open(
+    #     model_dir / "a_tarball_subdirectory" / "some_tarball_resource.txt", "r"
+    # ) as f:
+    #     print(f.read())
 
-    from https://stackoverflow.com/questions/43878953/how-does-one-detect-if-one-is-running-within-a-docker-container-within-python
-    """
-    cgroup = Path("/proc/self/cgroup")
-    exec_in_docker = (
-        Path("/.dockerenv").is_file()
-        or cgroup.is_file()
-        and "docker" in cgroup.read_text()
-    )
-    print(f"exec_in_docker? {exec_in_docker}")
-    return exec_in_docker
+    # Convert SimpleITK Image to a Numpy array
+    # NOTE: SimpleITK npy axis ordering is (z,y,x)!
+    img_array = sitk.GetArrayFromImage(img)
+
+    # reorder from (z,y,x) to (x,y,z)
+    img_array = img_array.transpose((2, 1, 0))
+
+    # For now, let us make bogus predictions
+    res_arr = np.ones_like(img_array, dtype=np.uint8)
+
+    # Reorder array from (x,y,z) to (z,y,x) before using sitk.GetImageFromArray
+    res_arr = res_arr.transpose((2, 1, 0)).astype(np.uint8)
+
+    # Converting prediction array back to SimpleITK
+    res = sitk.GetImageFromArray(res_arr.astype(np.uint8))
+
+    # copying the metadata from the original image
+    # Copies the Origin, Spacing, and Direction from the source image
+    res.CopyInformation(img)
+
+    return res
 
 
-if __name__ == "__main__":
-    raise SystemExit(run())
+# END OF TODO-2
+#######################################################################################
