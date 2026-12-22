@@ -1,5 +1,12 @@
 # TopBrain 2026 Algorithm Submission Template 🔝🧠
 
+
+[<img width="1800" height="277" alt="image" src="https://github.com/user-attachments/assets/10ffe5fb-1488-4e0e-b690-5c4b7cc94ff7" />
+](https://topbrain2026.grand-challenge.org/)
+
+[<img width="80" height="126" alt="image" src="https://github.com/user-attachments/assets/4eb73bd9-f665-46dc-b496-949a017744e9" />
+](https://cowbenchmark.github.io/)
+
 This repo is the **algorithm submission template** for [**TopBrain 2026 challenge**](https://topbrain2026.grand-challenge.org) on grand-challnge (GC).
 With a few lines of code, you can modify this repo to generate the Docker container and take part in the TopBrain challenge!
 
